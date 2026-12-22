@@ -1,0 +1,11 @@
+# GatewayClass는 클러스터 범위(Cluster-scoped) 리소스이므로
+# Kustomize base나 Component에 포함하지 않고 별도로 kubectl apply -f 로 적용합니다.
+# Gateway API의 역할 분리 원칙상 GatewayClass는 인프라 제공자(플랫폼) 소유입니다.
+apiVersion: gateway.networking.k8s.io/v1
+kind: GatewayClass
+metadata:
+  name: alb
+  labels:
+    app.kubernetes.io/part-of: petclinic
+spec:
+  controllerName: gateway.k8s.aws/alb
