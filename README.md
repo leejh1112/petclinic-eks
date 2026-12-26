@@ -15,8 +15,12 @@
 | WAS에 부하를 줘 HPA 확인 | CPU 252%에서 약 15초 뒤 파드 **2 → 4개**, 부하를 멈추자 다시 2개 |
 | 노드를 비우면서(drain) PDB 확인 | 남은 WEB 파드의 축출을 막고, 새 파드가 준비된 뒤 이어서 진행 |
 | DB를 EBS 볼륨을 쓰는 파드로 옮긴 뒤 노드 비우기 | DB 파드가 다른 가용 영역에 뜨지 못하고 `Pending` |
-| Gateway API 전환 실습 | 두 ALB를 함께 띄워 응답을 확인한 뒤 Ingress 제거 |
+| Ingress로 완성한 뒤 Gateway API 전환 실습 | 두 ALB를 함께 띄워 응답을 확인한 뒤 Ingress 제거 |
 | WAS 중단 알람 | 실행 중인 WAS가 1개 미만이면 CloudWatch 경보로 메일 수신 |
+
+**HPA가 WAS를 2개에서 4개로 늘린 화면**
+
+![HPA 화면: CPU 252%에서 WAS가 2개에서 4개로 늘어남](images/hpa-scale-out.png)
 
 ## 구성
 
@@ -28,7 +32,7 @@
 
 ![쿠버네티스 구성: Gateway API, WEB, WAS, HPA와 RDS 연결](images/architecture-k8s.png)
 
-이 규모에는 Ingress로도 충분하지만, 전환 과정을 익히려고 Gateway API로 옮겼습니다.
+외부 접속은 ALB Ingress로 먼저 완성했고, 그다음 확장 실습으로 Gateway API로 옮겼습니다. 그림은 옮긴 뒤의 구성입니다. 이 규모에는 Ingress로도 충분하지만, 전환 과정을 익히려고 했습니다.
 
 ## 한 일
 
@@ -37,6 +41,7 @@
 - **DB 격리:** RDS는 인터넷 경로가 없는 전용 서브넷에 두었습니다.
 - **비밀값:** DB 비밀번호는 SSM Parameter Store에 두고 배포할 때 Secret으로 만들었습니다.
 - **배포 설정:** Kustomize로 공통 설정을 두고, 외부 노출 방식과 DB 종류를 컴포넌트로 바꿔 끼웠습니다.
+- **비용:** 24시간 켜 두면 하루 약 $10~11가 들 것으로 계산해, 작업이 끝나면 노드를 0대로 줄이고 관리 서버를 껐습니다.
 
 ## 트러블슈팅
 
@@ -59,6 +64,8 @@
 | **원인** | EBS 볼륨은 만들어진 가용 영역에서만 붙일 수 있는데, 남은 노드는 다른 가용 영역에 있었습니다(`didn't match PersistentVolume's node affinity`). |
 | **해결** | 노드를 되돌려 DB를 복구한 뒤, 두 가용 영역에 데이터를 복제하는 RDS Multi-AZ로 돌아왔습니다. 실험용 StatefulSet과 볼륨은 지웠습니다. |
 | **결과** | 운영 DB를 RDS로 둔 이유를 실험으로 확인했습니다. |
+
+![노드를 비운 뒤 화면: WEB과 WAS는 Running, DB 파드 mysql-0은 Pending](images/drain-db-pending.png)
 
 **배운 점:** 파드는 옮겨 다녀도 볼륨은 가용 영역을 넘지 못합니다. 상태가 있는 서비스는 스토리지의 범위부터 봐야 합니다.
 
